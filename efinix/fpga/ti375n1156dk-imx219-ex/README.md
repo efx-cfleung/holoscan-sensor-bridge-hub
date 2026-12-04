@@ -1,0 +1,75 @@
+# Ti375N1156 IMX219 FPGA Design
+
+This project provides the Efinix Ti375N1156 FPGA design for the IMX219
+Holoscan Sensor Bridge examples.
+
+The RTL is in the `rtl/` directory. The Python build helpers are in the
+`scripts/` directory.
+
+## Tested Configuration
+
+| Component | Version |
+| --- | --- |
+| Efinity | 2026.1.132 |
+| Board | Efinix Ti375N1156 |
+
+## Hardware
+
+- Efinix Ti375N1156 Development Kit
+- Dual Raspberry Pi Camera Connector Daughter Card
+- Raspberry Pi Camera Module 2
+- QSFP+ to SFP+ AOC
+
+Connections:
+
+| From | To |
+| --- | --- |
+| Board P4 | Daughter Card J2 |
+| Daughter Card FPC2 | Pi Camera V2 |
+| Board J9 SFP+ | Host QSFP28 |
+
+## Environment Setup
+
+Install Efinity on Windows or x64 Linux.
+
+Windows:
+
+```bat
+/path/to/efinity/bin/setup.bat
+```
+
+x64 Linux:
+
+```sh
+source /path/to/efinity/bin/setup.sh
+```
+
+## Build
+
+From this project directory:
+
+```sh
+python3 scripts/full_flow.py
+efinity
+```
+
+Open the generated `Ti375N1156_HSB/N1156_HSB.xml` project in Efinity.
+Run synthesis, placement, routing, and bitstream generation.
+
+## Program
+
+Connect the computer to the board FTDI port. Program the board with
+`SPI Active using JTAG Bridge` mode.
+
+## Test
+
+Refer to the
+[IMX219 examples README](../../examples/ti375n1156dk-imx219-ex/README.md).
+
+## License
+
+Apache License 2.0. See [LICENSE](../../../LICENSE).
+
+## Support
+
+Contact **<support@efinixinc.com>** for Efinix Holoscan support inquiries.
