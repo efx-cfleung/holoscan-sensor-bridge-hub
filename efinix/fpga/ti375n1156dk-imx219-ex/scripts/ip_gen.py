@@ -70,7 +70,7 @@ csirx_config = {
     "FRAME_MODE": '"GENERIC"',
     "ENABLE_VCX": "0",
     "MIPI_CSI2_RX_DEBUG": "1'b0",
-    "MIPI_CSI2_RX_PIXEL_SIDEBAND": "1'b0",
+    "MIPI_CSI2_RX_PIXEL_SIDEBAND": "1'b1",
 }
 
 ipm_design.config_ip(module_name=csirx_module_name, configs=csirx_config)

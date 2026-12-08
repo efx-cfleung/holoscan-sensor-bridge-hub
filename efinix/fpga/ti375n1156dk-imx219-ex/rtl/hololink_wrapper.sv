@@ -79,7 +79,7 @@ wire         w_mipi_rx_vs;
 wire         w_mipi_rx_hs;
 wire         w_mipi_rx_valid;
 wire  [63:0] w_mipi_rx_data;
-wire  [ 5:0] w_mipi_rx_dt;
+wire  [ 5:0] w_mipi_rx_pixel_datatype;
 
 // CSI-2 AXI-Lite config port (unused -- tied idle)
 wire         reset_mipi_n;
@@ -304,9 +304,10 @@ efx_csi2_rx_top_rx inst_csi2_rx_top (
     .vcx                (),
     .word_count         (),
     .shortpkt_data_field(),
-    .datatype           (w_mipi_rx_dt),         // RAW10
+    .datatype           (),
     .pixel_per_clk      (),
     .pixel_data         (w_mipi_rx_data),
+    .pixel_datatype     (w_mipi_rx_pixel_datatype),
     .pixel_data_valid   (w_mipi_rx_valid),
     .irq                ()
 );
@@ -319,7 +320,7 @@ mipi_to_HSB_axis u_mipi_to_HSB_axis (
     .i_pixel_data_valid (w_mipi_rx_valid),
     .i_hsync            (w_mipi_rx_hs),
     .i_vsync            (w_mipi_rx_vs),
-    .i_datatype         (w_mipi_rx_dt),
+    .i_datatype         (w_mipi_rx_pixel_datatype),
 
     .o_axis_tdata       (sif_axis_tdata[0]),
     .o_axis_tkeep       (sif_axis_tkeep[0]),

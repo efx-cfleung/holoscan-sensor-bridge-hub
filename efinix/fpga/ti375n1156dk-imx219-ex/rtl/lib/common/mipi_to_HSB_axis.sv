@@ -54,7 +54,13 @@ module mipi_to_HSB_axis #(
         pixel_3[1:0], pixel_2[1:0], pixel_1[1:0], pixel_0[1:0],
         pixel_3[9:2], pixel_2[9:2], pixel_1[9:2], pixel_0[9:2]
     };
-    wire raw10_valid = i_pixel_data_valid && (i_datatype == 6'h2B);
+    logic vsync_d;
+    logic frame_sync_armed;
+    logic frame_seen;
+    wire frame_start = frame_sync_armed && i_vsync && !vsync_d;
+    wire raw10_valid = i_pixel_data_valid
+                    && (i_datatype == 6'h2B)
+                    && (frame_seen || frame_start);
 
     // 40-to-64-bit byte-stream accumulator. Data is kept LSB-first because
     // Hololink transmits tdata[7:0] as the first payload byte.
@@ -74,6 +80,7 @@ module mipi_to_HSB_axis #(
     logic [FIFO_PTR_W-1:0]   fifo_rd_ptr;
     logic [FIFO_COUNT_W-1:0] fifo_count;
     logic                    fifo_overflow;
+    logic                    overflow_drop_frame;
 
     wire fifo_pop = (fifo_count != 0) && i_axis_tready;
 
@@ -90,43 +97,73 @@ module mipi_to_HSB_axis #(
         logic         store_beat;
         logic         line_end;
         logic         frame_end;
+        logic [GROUP_COUNT_W-1:0] group_count_base;
+        logic [LINE_COUNT_W-1:0]  line_count_base;
 
         if (~in_rstn) begin
             bit_buffer    <= '0;
             bit_count     <= '0;
             group_count   <= '0;
             line_count    <= '0;
+            vsync_d       <= 1'b0;
+            frame_sync_armed <= 1'b0;
+            frame_seen    <= 1'b0;
             fifo_wr_ptr   <= '0;
             fifo_rd_ptr   <= '0;
             fifo_count    <= '0;
             fifo_overflow <= 1'b0;
+            overflow_drop_frame <= 1'b0;
         end else begin
             buffer_next = bit_buffer;
             count_next  = bit_count;
             line_end    = 1'b0;
             frame_end   = 1'b0;
 
+            vsync_d <= i_vsync;
+            if (!frame_sync_armed && !i_vsync) begin
+                frame_sync_armed <= 1'b1;
+            end
+
+            if (frame_start) begin
+                // Ignore pixels after reset until a complete VSYNC edge is
+                // observed. Every frame start also resynchronizes partial data.
+                frame_seen   <= 1'b1;
+                group_count  <= '0;
+                line_count   <= '0;
+                buffer_next  = '0;
+                count_next   = '0;
+                overflow_drop_frame <= 1'b0;
+                if (fifo_count != 0) begin
+                    // Close any incomplete packet from the preceding frame.
+                    fifo_tlast[(fifo_wr_ptr == 0)
+                               ? FIFO_DEPTH - 1 : fifo_wr_ptr - 1'b1] <= 1'b1;
+                end
+            end
+
             if (raw10_valid) begin
                 buffer_next = buffer_next | ({88'b0, raw10_group} << count_next);
                 count_next  = count_next + 8'd40;
 
-                line_end  = (group_count == GROUPS_PER_LINE - 1);
-                frame_end = line_end && (line_count == V_ACTIVE - 1);
+                group_count_base = frame_start ? '0 : group_count;
+                line_count_base  = frame_start ? '0 : line_count;
+                line_end  = (group_count_base == GROUPS_PER_LINE - 1);
+                frame_end = line_end && (line_count_base == V_ACTIVE - 1);
 
                 if (line_end) begin
                     group_count <= '0;
                     if (frame_end) begin
                         line_count <= '0;
                     end else begin
-                        line_count <= line_count + 1'b1;
+                        line_count <= line_count_base + 1'b1;
                     end
                 end else begin
-                    group_count <= group_count + 1'b1;
+                    group_count <= group_count_base + 1'b1;
                 end
             end
 
             produce_beat = (count_next >= 8'd64);
             store_beat   = produce_beat
+                         && !overflow_drop_frame
                          && ((fifo_count < FIFO_DEPTH) || fifo_pop);
 
             if (produce_beat) begin
@@ -136,10 +173,17 @@ module mipi_to_HSB_axis #(
                     fifo_tlast[fifo_wr_ptr] <= frame_end;
                     fifo_wr_ptr             <= (fifo_wr_ptr == FIFO_DEPTH - 1)
                                              ? '0 : fifo_wr_ptr + 1'b1;
-                end else begin
-                    // Keep byte-stream alignment after a drop so the next
-                    // frame can recover at its normal byte boundary.
+                end else if (!overflow_drop_frame) begin
+                    // CSI cannot be stalled. Close the queued packet at its
+                    // last available beat, then discard the damaged frame.
+                    // This prevents the next frame from being appended to an
+                    // unterminated packet.
+                    fifo_tlast[(fifo_wr_ptr == 0)
+                               ? FIFO_DEPTH - 1 : fifo_wr_ptr - 1'b1] <= 1'b1;
+                    // Drop the rest of this frame; the next VSYNC edge resets
+                    // the accumulator and line counters before accepting data.
                     fifo_overflow <= 1'b1;
+                    overflow_drop_frame <= !frame_end;
                 end
                 buffer_next = buffer_next >> 64;
                 count_next  = count_next - 8'd64;
