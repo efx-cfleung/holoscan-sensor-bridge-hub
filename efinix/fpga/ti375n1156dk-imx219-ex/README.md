@@ -52,6 +52,7 @@ From this project directory:
 python3 scripts/full_flow.py
 efinity
 ```
+
 This repository does not include or redistribute the Holoscan Sensor Bridge RTL
 (`nv_hsb_ip`). Obtain it separately from a compatible HSB release and follow
 its licensing terms. Before running `full_flow.py`, make the release's
