@@ -450,26 +450,32 @@ def run(
     _cuda_check(cuda_driver.cuInit(0))
     cu_device = _cuda_check(cuda_driver.cuDeviceGet(cuda_device_ordinal))
     cu_context = _cuda_check(cuda_driver.cuDevicePrimaryCtxRetain(cu_device))
-    cuda_driver.cuCtxSetCurrent(cu_context)
+    try:
+        cuda_driver.cuCtxSetCurrent(cu_context)
 
-    print(f"Enumerating HSB board at {hololink_ip}...")
-    metadata = hl.find_channel(hololink_ip)
-    channel = hl.DataChannel(metadata)
+        imx219.register_enumeration_strategy()
+        print(f"Enumerating HSB board at {hololink_ip}...")
+        metadata = hl.find_channel(hololink_ip)
+        channel = hl.DataChannel(metadata)
 
-    interface = interface_override or metadata.get_string("interface") or ""
-    mac_str = metadata.get_string("mac_id") or ""
-    if not interface:
-        raise RuntimeError("CoE interface is unavailable; pass --interface")
-    if not mac_str:
-        raise RuntimeError("Hololink MAC address is unavailable from enumeration")
-    mac_addr = [int(byte, 16) for byte in mac_str.split(":")]
-    if len(mac_addr) != 6:
-        raise ValueError("MAC address must have exactly 6 bytes")
-    logging.info("Using FuSa CoE:")
-    logging.info("  Interface: %s", interface)
-    logging.info("  HSB MAC:   %s", mac_str)
+        interface = interface_override or metadata.get_string("interface") or ""
+        mac_str = metadata.get_string("mac_id") or ""
+        if not interface:
+            raise RuntimeError("CoE interface is unavailable; pass --interface")
+        if not mac_str:
+            raise RuntimeError("Hololink MAC address is unavailable from enumeration")
+        mac_addr = [int(byte, 16) for byte in mac_str.split(":")]
+        if len(mac_addr) != 6:
+            raise ValueError("MAC address must have exactly 6 bytes")
+        logging.info("Using FuSa CoE:")
+        logging.info("  Interface: %s", interface)
+        logging.info("  HSB MAC:   %s", mac_str)
 
-    hololink_dev = channel.hololink()
+        hololink_dev = channel.hololink()
+    except BaseException:
+        _cuda_check(cuda_driver.cuDevicePrimaryCtxRelease(cu_device))
+        raise
+
     try:
         hololink_dev.start()
         hololink_dev.reset()
@@ -505,6 +511,7 @@ def run(
             geometry=geometry,
             frame_limit=frame_limit or 0,
             frame_limit_ends_run=True,
+            stall_timeout_ms=max(timeout_ms * 3, 5000) if frame_limit else 0,
         )
 
         if packetizer_enabled:

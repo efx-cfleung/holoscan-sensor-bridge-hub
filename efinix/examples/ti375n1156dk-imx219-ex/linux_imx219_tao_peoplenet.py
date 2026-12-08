@@ -404,13 +404,18 @@ def run(
     _cuda_check(cuda_driver.cuInit(0))
     cu_device = _cuda_check(cuda_driver.cuDeviceGet(cuda_device_ordinal))
     cu_context = _cuda_check(cuda_driver.cuDevicePrimaryCtxRetain(cu_device))
-    cuda_driver.cuCtxSetCurrent(cu_context)
+    try:
+        cuda_driver.cuCtxSetCurrent(cu_context)
 
-    print(f"Enumerating HSB board at {hololink_ip}...")
-    metadata = hl.find_channel(hololink_ip)
-    channel = hl.DataChannel(metadata)
+        imx219.register_enumeration_strategy()
+        print(f"Enumerating HSB board at {hololink_ip}...")
+        metadata = hl.find_channel(hololink_ip)
+        channel = hl.DataChannel(metadata)
+        hololink_dev = channel.hololink()
+    except BaseException:
+        _cuda_check(cuda_driver.cuDevicePrimaryCtxRelease(cu_device))
+        raise
 
-    hololink_dev = channel.hololink()
     try:
         hololink_dev.start()
         hololink_dev.reset()
@@ -759,7 +764,7 @@ def main():
     parser.add_argument(
         "--engine",
         default=default_engine,
-        help="TAO PeopleNet ONNX / TensorRT engine path",
+        help="Path to the TAO PeopleNet ONNX model",
     )
     parser.add_argument(
         "--log-level",

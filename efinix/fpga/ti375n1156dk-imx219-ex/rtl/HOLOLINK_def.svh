@@ -40,14 +40,14 @@ package HOLOLINK_pkg;
 // Used for internal timer calculation
 //-----------------------------------------------------
 
-  `define PTP_CLK_FREQ  100446545
+  `define PTP_CLK_FREQ  100000000
 
 //-----------------------------------------------------
 // Board Info Enumeration
 //-----------------------------------------------------
 
   //UUID is used to uniquely identify the board. The UUID is sent over BOOTP.
-  `define UUID                   128'h0000_0000_0000_0000_0000_0000_0000_000f
+  `define UUID                   128'hab3f_fa01_1a8c_446c_b4d3_a29e_cbed_0aa8
 
   // Define ENUM_EEPROM if board info is stored in an external EEPROM.
   // Otherwise, soft MAC address and Board Serial Number can be used

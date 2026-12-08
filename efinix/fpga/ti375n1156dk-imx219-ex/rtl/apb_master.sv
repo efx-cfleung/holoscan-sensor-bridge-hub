@@ -56,6 +56,7 @@ typedef enum logic [3:0] {
     APB_DONE     = 4'b0100
 } state;
 state curr_state, next_state;
+wire apb_transfer_complete = PREADY && PENABLE;
 
 logic [ 9:0] rom_cnt;
 logic        rom_read;
@@ -149,7 +150,7 @@ always_comb begin
             next_state = ACCESS_PHASE;
         end
         ACCESS_PHASE: begin
-            if (PREADY && PENABLE)
+            if (apb_transfer_complete)
                 next_state = APB_DONE;
             else
                 next_state = ACCESS_PHASE;
@@ -171,9 +172,10 @@ always @(posedge PCLK or negedge PRESETn) begin
         PADDR  <= {PADDR_WIDTH{1'b0}};
         PWDATA <= {PDATA_WIDTH{1'b0}};
     end else begin
-        PSEL    <= ((curr_state == SETUP_PHASE) || (curr_state == ACCESS_PHASE)) ? 1'b1 : 1'b0;
+        PSEL    <= ((curr_state == SETUP_PHASE)
+                    || ((curr_state == ACCESS_PHASE) && !apb_transfer_complete)) ? 1'b1 : 1'b0;
         PWRITE  <= ((curr_state == SETUP_PHASE) || (curr_state == ACCESS_PHASE)) ? apb_rwop : 1'b0;
-        PENABLE <= (curr_state == ACCESS_PHASE) ? 1'b1 : 1'b0;
+        PENABLE <= ((curr_state == ACCESS_PHASE) && !apb_transfer_complete) ? 1'b1 : 1'b0;
         PADDR   <= ((curr_state == ROM_READ) || (curr_state == SETUP_PHASE) || (curr_state == ACCESS_PHASE)) ? apb_addr : PADDR;
         PWDATA  <= ((curr_state == ROM_READ) || (curr_state == SETUP_PHASE) || (curr_state == ACCESS_PHASE)) ? apb_data : PWDATA;
     end

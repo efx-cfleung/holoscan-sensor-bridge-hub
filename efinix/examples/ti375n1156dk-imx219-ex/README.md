@@ -19,9 +19,9 @@ The project includes:
 | Holoscan SDK | 5.0.0 |
 | Operating system | Ubuntu 24.04.5 LTS |
 | Developer kit | NVIDIA Jetson AGX Thor Developer Kit |
+| Jetson Thor software | L4T R39.2.2 |
 | FPGA bitstream | See [efinix/fpga/ti375n1156dk-imx219-ex](../../fpga/ti375n1156dk-imx219-ex) |
 | Efinity (Efinix IDE) | 2026.1.132 |
-| IMX219 sensor firmware | Not applicable; configured through I2C registers |
 
 ## Hardware
 
@@ -41,14 +41,18 @@ Connections:
 
 ## Setup
 
-Build and start the HSB container from release 3.0.0. From this project
-directory, place the required model files beside the Python examples:
+Build and start the HSB container from release 3.0.0. It provides the
+Python runtime dependencies used by these examples: Holoscan SDK 5.0.0,
+HSB 3.0.0, Holoscan Vision/Visualization/Inference, CUDA Python bindings,
+CuPy, and NumPy. No separate Python dependency installation is needed when
+running inside that container.
 
-- `resnet34_peoplenet_int8.onnx`
-- `yolov8n-pose.engine.fp32`
+Follow the [HSB examples guide](https://docs.nvidia.com/holoscan/sensor-bridge/getting-started/examples)
+to download the TAO PeopleNet ONNX model and generate the YOLOv8 pose TensorRT
+engine inside the HSB container.
 
-Download the corresponding model files by following the
-[HSB examples](https://docs.nvidia.com/holoscan/sensor-bridge/getting-started/examples).
+Place `resnet34_peoplenet_int8.onnx` and `yolov8n-pose.engine.fp32` beside
+the Python examples.
 
 Configure the host by following the
 [HSB host setup guide](https://docs.nvidia.com/holoscan/sensor-bridge/getting-started/host-setup).
@@ -56,7 +60,8 @@ Configure the host by following the
 ## Build
 
 This project contains Python applications and does not require a separate
-compile step. Use the HSB release 3.0.0 container for the Holoscan and HSB runtime.
+compile step. Use the HSB release 3.0.0 container described above for the
+Holoscan and HSB runtime.
 
 ## Run
 

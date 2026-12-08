@@ -28,8 +28,21 @@ import time
 import hololink as hololink_module
 
 DRIVER_NAME = "IMX219"
+BOARD_UUID = "ab3ffa01-1a8c-446c-b4d3-a29ecbed0aa8"
 CAM_I2C_ADDRESS = 0x10
 EXPECTED_MODEL_ID = 0x0219
+
+
+def register_enumeration_strategy():
+    """Register the Ti375N1156 board topology before HSB channel discovery."""
+    strategy = hololink_module.BasicEnumerationStrategy(
+        hololink_module.Metadata(),
+        total_sensors=2,
+        total_dataplanes=1,
+        sifs_per_sensor=1,
+    )
+    hololink_module.set_uuid_strategy(BOARD_UUID, strategy)
+
 
 # Board control (from imx219_init.cpp)
 HSB_CTRL1_ADDR = 0x00000008

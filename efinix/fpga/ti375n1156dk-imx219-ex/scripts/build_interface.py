@@ -13,17 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-######################################################################
-# Copyright (C) 2017 - 2026 Efinix Inc. All rights reserved.
-#
-# No portion of this code may be reused, modified or
-# distributed in any way without the expressed written
-# consent of Efinix Inc.
-#
-# build_interface.py : N1156_HSB periphery design builder
-#
+# build_interface.py: N1156_HSB periphery design builder.
 # Builds the N1156_HSB Interface Designer configuration from N1156_HSB.peri.xml.
-######################################################################
 
 import os
 import re

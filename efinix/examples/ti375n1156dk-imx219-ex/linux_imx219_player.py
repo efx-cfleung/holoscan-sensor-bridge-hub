@@ -15,7 +15,7 @@
 # limitations under the License.
 
 # Linux-socket IMX219 player (HSB 3.0 / HSDK5 Graph API).
-# Refer to fpga/efinix/Ti375N1156/README.md for the demo setup.
+# Refer to efinix/fpga/ti375n1156dk-imx219-ex/README.md for the board setup.
 #
 # Captures IMX219 1920x1080 RAW10 over UDP via LinuxReceiverOp and displays live Holoviz.
 # Camera bring-up matches the Efinix Ti375N1156 IMX219 path; pipeline shape matches
@@ -93,13 +93,18 @@ def run(hololink_ip, frame_limit, headless, fullscreen):
     _cuda_check(cuda_driver.cuInit(0))
     cu_device = _cuda_check(cuda_driver.cuDeviceGet(cuda_device_ordinal))
     cu_context = _cuda_check(cuda_driver.cuDevicePrimaryCtxRetain(cu_device))
-    cuda_driver.cuCtxSetCurrent(cu_context)
+    try:
+        cuda_driver.cuCtxSetCurrent(cu_context)
 
-    print(f"Enumerating HSB board at {hololink_ip}...")
-    metadata = hl.find_channel(hololink_ip)
-    channel = hl.DataChannel(metadata)
+        imx219.register_enumeration_strategy()
+        print(f"Enumerating HSB board at {hololink_ip}...")
+        metadata = hl.find_channel(hololink_ip)
+        channel = hl.DataChannel(metadata)
+        hololink_dev = channel.hololink()
+    except BaseException:
+        _cuda_check(cuda_driver.cuDevicePrimaryCtxRelease(cu_device))
+        raise
 
-    hololink_dev = channel.hololink()
     try:
         hololink_dev.start()
         hololink_dev.reset()
