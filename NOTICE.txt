@@ -17,3 +17,10 @@ from external libraries (e.g., MIT, BSD, or Apache 2.0 code) within
 the Holoscan Sensor Bridge Hub repository, their required copyright
 notices, permission statements, or upstream NOTICE file contents must
 be appended here.]
+
+Analog Devices sensor examples (adi/examples/adi_sensors/)
+-------------------------------------------------------
+Portions Copyright (c) 2024-2026, Analog Devices, Inc.
+Licensed under the Apache License, Version 2.0; see LICENSE.
+The individual files retain their original copyright holders and years,
+including Analog Devices-only notices on externally contributed files.
