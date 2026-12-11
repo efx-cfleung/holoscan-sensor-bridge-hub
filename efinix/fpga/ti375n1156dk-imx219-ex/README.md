@@ -58,6 +58,7 @@ This repository does not include or redistribute the Holoscan Sensor Bridge RTL
 (`nv_hsb_ip`). Obtain it separately from a compatible HSB release and follow
 its licensing terms. Before running `full_flow.py`, make the release's
 `fpga/nv_hsb_ip` directory available at this project's `rtl/nv_hsb_ip`.
+The script needs to confirm the presence of the IP before generating the project.
 
 Open the generated `Ti375N1156_HSB/N1156_HSB.xml` project in Efinity.
 Run synthesis, placement, routing, and bitstream generation.

@@ -27,9 +27,9 @@ from pathlib import Path
 pt_home = os.environ["EFXPT_HOME"]
 sys.path.append(pt_home + "/bin")
 
-import api_service.excp.design_excp as APIExcp  # Get access to API exception
-from api_service.design import DesignAPI  # Get access to design database API
-from api_service.device import DeviceAPI  # Get access to device database API
+import api_service.excp.design_excp as APIExcp  # noqa: E402
+from api_service.design import DesignAPI  # noqa: E402
+from api_service.device import DeviceAPI  # noqa: E402
 
 is_verbose = True  # Set to True to see detail messages from API engine
 design = DesignAPI(is_verbose)
@@ -53,18 +53,13 @@ efinix_apb_reg = rtl_dir / "s_apb_reg_efinix.sv"
 
 
 def resolve_shared_ip_dir() -> Path:
-    """Locate nv_hsb_ip: prefer the org-level path, then this project's rtl/."""
-    candidates = (
-        board_dir.parent.parent / "nv_hsb_ip",
-        seed_rtl_dir / "nv_hsb_ip",
-    )
-    for candidate in candidates:
-        if candidate.is_dir():
-            print(f"Using nv_hsb_ip at: {candidate}")
-            return candidate
-        print(f"nv_hsb_ip not found at: {candidate}")
-    tried = ", ".join(str(path) for path in candidates)
-    raise FileNotFoundError("Shared Hololink RTL directory not found. Tried: " + tried)
+    """Use only the HSB RTL selected in this project's rtl/ directory."""
+    candidate = seed_rtl_dir / "nv_hsb_ip"
+    if not candidate.is_dir():
+        raise FileNotFoundError(f"Hololink RTL directory not found: {candidate}")
+    resolved = candidate.resolve()
+    print(f"Using nv_hsb_ip at: {resolved}")
+    return resolved
 
 
 shared_ip_dir = resolve_shared_ip_dir()
@@ -136,7 +131,7 @@ def stage_hololink_file() -> None:
     """Normalize shared nv_hsb_ip paths for the generated project file list."""
     staged_filelist = rtl_dir / "hololink.f"
     relative_ip_dir = os.path.relpath(shared_ip_dir, rtl_dir).replace(os.sep, "/")
-    # Seed may use ../../../../nv_hsb_ip or rtl/nv_hsb_ip; rewrite to the resolved path.
+    # Rewrite seed paths to the selected source directory (including symlink targets).
     path_pattern = re.compile(r"(?:\.\./)*nv_hsb_ip")
     staged_contents = path_pattern.sub(relative_ip_dir, staged_filelist.read_text())
     shared_apb_reg_entry = f"{relative_ip_dir}/lib_apb/s_apb_reg.sv"
@@ -153,7 +148,7 @@ def stage_hololink_file() -> None:
         source = line.strip()
         if not source or source.startswith("//") or source.startswith("+"):
             continue
-        if "nv_hsb_ip/" not in source:
+        if not source.startswith(relative_ip_dir + "/"):
             continue
         if not (rtl_dir / source).is_file():
             missing_sources.append(source)
