@@ -10,6 +10,7 @@ The RTL is in the `rtl/` directory. The Python build helpers are in the
 
 | Component | Version |
 | --- | --- |
+| Holoscan Sensor Bridge RTL release used for the bitstream | Not recorded |
 | Efinity | 2026.1.132 |
 | Board | Efinix Ti375N1156 |
 

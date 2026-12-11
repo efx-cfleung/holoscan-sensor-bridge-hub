@@ -35,6 +35,8 @@ create_clock -period 12.500 -name osc_inst1_CLKOUT [get_ports {osc_inst1_CLKOUT}
 ###################
 create_clock -period 10.000 -name pll_inst1_CLKOUT0 [get_ports {pll_inst1_CLKOUT0}]
 create_clock -period 10.000 -name clk_100m [get_ports {clk_100m}]
+# clk_50m is clk_100m divided by 2 in hololink_wrapper and clocks MAC init.
+create_generated_clock -name clk_50m -source [get_ports {clk_100m}] -divide_by 2 [get_pins {inst_hololink_wrapper/clk_50m~FF|Q}]
 
 # GPIO Constraints
 ####################

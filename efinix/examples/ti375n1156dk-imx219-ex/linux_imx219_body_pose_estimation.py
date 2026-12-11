@@ -41,6 +41,7 @@ import logging
 import os
 import signal
 import sys
+from datetime import timedelta
 
 import cupy as cp
 import hololink as hl
@@ -121,6 +122,9 @@ _SEGMENT_PAIRS = [
 _KEYPOINT_MARKER_SIZE = 0.01
 
 _MAX_OVERLAY_PERSONS = 16  # conservative headroom for simultaneous detections in one frame.
+# Match the PeopleNet overlay age limit; pose latency has not yet been measured.
+# Older overlays expire after 500 ms, even if the next result has not arrived.
+_OVERLAY_MAX_AGE = timedelta(milliseconds=500)
 
 
 def _cuda_check(result):
@@ -660,6 +664,7 @@ def run(
             ],
             sink=sink,
             trigger={"kind": "layer", "layer": 0},
+            max_input_age_ns=int(_OVERLAY_MAX_AGE.total_seconds() * 1e9),
         )
         graph.add_flow(
             image_shift.output,

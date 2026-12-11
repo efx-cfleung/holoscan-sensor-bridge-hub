@@ -110,7 +110,7 @@ assign rx_axi_bready   = 1'b1;
 assign rx_axi_arvalid  = 1'b0;
 assign rx_axi_rready   = 1'b1;
 
-logic clk_50m;
+logic clk_50m = 1'b0;
 always_ff @(posedge clk_100m) begin
     clk_50m <= !clk_50m;
 end

@@ -37,7 +37,7 @@ def register_enumeration_strategy():
     """Register the Ti375N1156 board topology before HSB channel discovery."""
     strategy = hololink_module.BasicEnumerationStrategy(
         hololink_module.Metadata(),
-        total_sensors=2,
+        total_sensors=1,
         total_dataplanes=1,
         sifs_per_sensor=1,
     )

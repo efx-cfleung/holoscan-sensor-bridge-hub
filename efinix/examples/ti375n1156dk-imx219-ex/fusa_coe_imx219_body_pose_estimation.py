@@ -44,6 +44,7 @@ import logging
 import os
 import signal
 import sys
+from datetime import timedelta
 
 import cupy as cp
 import hololink as hl
@@ -114,6 +115,9 @@ _SEGMENT_PAIRS = [
 
 _KEYPOINT_MARKER_SIZE = 0.01
 _MAX_OVERLAY_PERSONS = 16  # conservative headroom for simultaneous detections in one frame.
+# Match the PeopleNet overlay age limit; pose latency has not yet been measured.
+# Older overlays expire after 500 ms, even if the next result has not arrived.
+_OVERLAY_MAX_AGE = timedelta(milliseconds=500)
 
 
 def _cuda_check(result):
@@ -315,8 +319,8 @@ class FormatInferenceInputOp(hs.Operator):
 
 
 class PostprocessorOp(hs.Operator):
-    """Extracts keypoints, builds skeleton segments, runs NMS. Box/keypoint/segment math ported
-    unchanged from this repo's own HSDK4-era body_pose_estimation.py PostprocessorOp; output
+    """Extracts keypoints, builds skeleton segments, runs NMS. Box/keypoint/segment math adapted
+    from this repo's own HSDK4-era body_pose_estimation.py PostprocessorOp; output
     shape changed to HSDK5's typed ports and consolidated geometry-layer tensors -- see this
     file's header comment for why (HolovizOp's 8-layer cap)."""
 
@@ -407,7 +411,7 @@ class PostprocessorOp(hs.Operator):
             return cp.asarray([], dtype=cp.int64)
 
         x0, y0, x1, y1 = boxes[0, :], boxes[1, :], boxes[2, :], boxes[3, :]
-        area = (x1 - x0 + 1) * (y1 - y0 + 1)
+        area = (x1 - x0) * (y1 - y0)
         indices = cp.argsort(scores)
 
         selected = []
@@ -420,8 +424,8 @@ class PostprocessorOp(hs.Operator):
             y00 = cp.maximum(y0[index], y0[indices[:-1]])
             y11 = cp.minimum(y1[index], y1[indices[:-1]])
 
-            width = cp.maximum(0, x11 - x00 + 1)
-            height = cp.maximum(0, y11 - y00 + 1)
+            width = cp.maximum(0, x11 - x00)
+            height = cp.maximum(0, y11 - y00)
             overlap = width * height
             union = area[index] + area[indices[:-1]] - overlap
             iou = overlap / union
@@ -693,6 +697,7 @@ def run(
             ],
             sink=sink,
             trigger={"kind": "layer", "layer": 0},
+            max_input_age_ns=int(_OVERLAY_MAX_AGE.total_seconds() * 1e9),
         )
         graph.add_flow(
             image_shift.output,
@@ -821,12 +826,14 @@ def main():
         "--frame-limit",
         type=int,
         default=None,
-        help="Exit after receiving this many frames",
+        help="Exit after receiving this many frames (0 or omitted: unlimited)",
     )
     default_engine = os.path.join(os.path.dirname(__file__), "yolov8n-pose.engine.fp32")
     parser.add_argument("--engine", default=default_engine, help="YOLOv8-pose TRT engine")
     parser.add_argument("--log-level", type=int, default=20, help="Logging level to display")
     args = parser.parse_args()
+    if args.frame_limit is not None and args.frame_limit < 0:
+        parser.error("--frame-limit must be non-negative")
 
     logging.basicConfig(level=args.log_level)
 
