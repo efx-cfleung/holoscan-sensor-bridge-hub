@@ -41,11 +41,15 @@ Connections:
 
 ## Setup
 
+All exmaples requires local X server connections before
+starting the HSB container:
+
+```sh
+xhost +local:docker
+```
+
 Build and start the HSB container from release 3.0.0. It provides the
-Python runtime dependencies used by these examples: Holoscan SDK 5.0.0,
-HSB 3.0.0, Holoscan Vision/Visualization/Inference, CUDA Python bindings,
-CuPy, and NumPy. No separate Python dependency installation is needed when
-running inside that container.
+Python runtime dependencies used by these examples.
 
 Follow the [HSB examples guide](https://docs.nvidia.com/holoscan/sensor-bridge/getting-started/examples)
 to download the TAO PeopleNet ONNX model and generate the YOLOv8 pose TensorRT
