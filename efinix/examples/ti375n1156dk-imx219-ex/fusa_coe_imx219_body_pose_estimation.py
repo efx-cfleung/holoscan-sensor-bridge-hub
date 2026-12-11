@@ -116,7 +116,7 @@ _SEGMENT_PAIRS = [
 _KEYPOINT_MARKER_SIZE = 0.01
 _MAX_OVERLAY_PERSONS = 16  # conservative headroom for simultaneous detections in one frame.
 # Match the PeopleNet overlay age limit; pose latency has not yet been measured.
-# Older overlays expire after 500 ms, even if the next result has not arrived.
+# SDK 5.0 does not redraw geometry on frames without a new overlay sample.
 _OVERLAY_MAX_AGE = timedelta(milliseconds=500)
 
 

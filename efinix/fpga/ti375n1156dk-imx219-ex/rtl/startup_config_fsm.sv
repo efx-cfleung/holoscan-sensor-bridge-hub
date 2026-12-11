@@ -36,7 +36,7 @@ module startup_config_fsm #(
             count         <= {COUNT_WIDTH{1'b0}};
             release_reset <= 1'b0;
         end else if (!release_reset) begin
-            if (count == SETTLE_CYCLES - 1) begin
+            if (SETTLE_CYCLES == 0 || count == SETTLE_CYCLES - 1) begin
                 release_reset <= 1'b1;
             end else begin
                 count <= count + 1'b1;

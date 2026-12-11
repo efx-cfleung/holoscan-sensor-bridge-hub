@@ -67,10 +67,8 @@ _INFERENCE_OUTPUT_PAIRING_WINDOW = timedelta(microseconds=500)
 # value derived from the model itself.
 _MAX_OVERLAY_BOXES = 64
 
-# How long HolovizOp keeps an overlay sample for the video frames that follow it. The default
-# (100 ms) is too short in 4K mode: inference runs at ~15 Hz against 60 Hz video, and its boxes
-# reach HolovizOp more than 100 ms after their video frame, so most are dropped and the boxes
-# flicker. 500 ms keeps each box until the next inference result arrives.
+# Allow up to 500 ms between an overlay's capture time and the video trigger.
+# SDK 5.0 does not redraw geometry on frames without a new overlay sample.
 _OVERLAY_MAX_AGE = timedelta(milliseconds=500)
 
 
@@ -301,8 +299,7 @@ class PostprocessorOp(hs.Operator):
                 boxes[:, 0 + i * 4 : 4 + i * 4, ...],
                 scores[:, i, ...][None],
             )
-            label_boxes, _ = self._nms(label_boxes, label_scores)
-            label_boxes = label_boxes[:_MAX_OVERLAY_BOXES]
+            label_boxes, _ = self._nms(label_boxes, label_scores, _MAX_OVERLAY_BOXES)
             if len(label_boxes) == 0:
                 outputs[label] = np.zeros((0,), dtype=np.float32)
             else:
@@ -313,7 +310,7 @@ class PostprocessorOp(hs.Operator):
         emit_host_tensor(self.person, outputs["person"], self._overlay_options)
         emit_host_tensor(self.faces, outputs["faces"], self._overlay_options)
 
-    def _nms(self, boxes, scores):
+    def _nms(self, boxes, scores, max_detections):
         """Non-max suppression (NMS). boxes: array (4, n); scores: array (n,).
         Returns boxes: array (m, 4), scores: array (m,)."""
         if len(boxes) == 0:
@@ -328,6 +325,8 @@ class PostprocessorOp(hs.Operator):
             index = indices[-1]
             boxes_out.append(boxes[:, index])
             scores_out.append(scores[index])
+            if len(boxes_out) >= max_detections:
+                break
 
             x00 = cp.maximum(x0[index], x0[indices[:-1]])
             x11 = cp.minimum(x1[index], x1[indices[:-1]])
@@ -448,6 +447,9 @@ def run(
             ),
             frame_limit=frame_limit or 0,
             frame_limit_ends_run=True,
+            # The receiver counts ingress timeouts toward a finite limit too,
+            # so a disconnected camera cannot leave a smoke test running forever.
+            watch_ingress=headless and bool(frame_limit),
         )
 
         csi = graph.op(
@@ -758,7 +760,7 @@ def main():
         "--frame-limit",
         type=int,
         default=None,
-        help="Exit after receiving this many frames",
+        help="Exit after this many frames (0 or omitted: unlimited; headless also counts timeouts)",
     )
     default_engine = os.path.join(os.path.dirname(__file__), "resnet34_peoplenet_int8.onnx")
     parser.add_argument(
@@ -773,6 +775,8 @@ def main():
         help="Logging level to display",
     )
     args = parser.parse_args()
+    if args.frame_limit is not None and args.frame_limit < 0:
+        parser.error("--frame-limit must be non-negative")
 
     logging.basicConfig(level=args.log_level)
 

@@ -88,7 +88,7 @@ package HOLOLINK_pkg;
     //                    {Sensor[1], Sensor[0]}
     // RX_PACKETIZER_EN = {        1,         1}
     //--------------------------------------------------------------------------------
-    localparam integer  SIF_RX_PACKETIZER_EN    [`SENSOR_RX_IF_INST-1:0] = '{default:'1};
+    localparam integer  SIF_RX_PACKETIZER_EN    [`SENSOR_RX_IF_INST-1:0] = '{default:1};
     // SORT=2 / NUM_CYCLES=3 sizes packetizer HW for optional Csi10ToPacked10 (host enables at runtime).
     localparam integer  SIF_RX_SORT_RESOLUTION [`SENSOR_RX_IF_INST-1:0] = '{default:2};
     localparam integer  SIF_RX_VP_COUNT        [`SENSOR_RX_IF_INST-1:0] = '{default:1};

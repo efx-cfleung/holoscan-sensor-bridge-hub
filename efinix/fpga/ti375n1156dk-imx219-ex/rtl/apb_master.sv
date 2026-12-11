@@ -23,6 +23,7 @@ module apb_master #(
     input  logic apb_halt_i,
     output logic apb_rom_end_o,
     output logic apb_done_o,
+    output logic apb_error_o,
 
     input  logic                   ram_usr_wren_i,
     input  logic [RAM_ADDR_W -1:0] ram_usr_addr_i,
@@ -53,7 +54,8 @@ typedef enum logic [3:0] {
     ROM_READ     = 4'b0001,
     SETUP_PHASE  = 4'b0011,
     ACCESS_PHASE = 4'b0010,
-    APB_DONE     = 4'b0100
+    APB_DONE     = 4'b0100,
+    APB_ERROR    = 4'b0101
 } state;
 state curr_state, next_state;
 wire apb_transfer_complete = PREADY && PENABLE;
@@ -73,10 +75,13 @@ always @(posedge PCLK or negedge PRESETn) begin
         rom_op_end <= 'h0;
         rom_op_end_r <= 'h0;
         apb_done_o <= 'h0;
+        apb_error_o <= 1'b0;
     end else begin
         rom_op_end  <= (rom_cnt == ROM_DEPTH);
         rom_op_end_r<= rom_op_end;
-        apb_done_o  <= rom_op_end && (curr_state == IDLE);
+        apb_done_o  <= rom_op_end && (curr_state == IDLE) && !apb_error_o;
+        if (curr_state == ACCESS_PHASE && apb_transfer_complete && PSLVERR)
+            apb_error_o <= 1'b1;
 
         if ((curr_state == APB_DONE) && (rom_op_end == 1'b0)) begin
             rom_cnt <= rom_cnt + 1'd1;
@@ -137,7 +142,7 @@ always_comb begin
             if (usr_start_p == 1'b1)
                 next_state = ROM_READ;
             else begin
-                if ((PSLVERR == 1'b1) || (apb_halt_r == 1'b1) || (rom_cnt == ROM_DEPTH))
+                if ((apb_halt_r == 1'b1) || (rom_cnt == ROM_DEPTH))
                     next_state = IDLE;
                 else
                     next_state = ROM_READ;
@@ -150,13 +155,20 @@ always_comb begin
             next_state = ACCESS_PHASE;
         end
         ACCESS_PHASE: begin
-            if (apb_transfer_complete)
-                next_state = APB_DONE;
-            else
+            if (apb_transfer_complete) begin
+                if (PSLVERR)
+                    next_state = APB_ERROR;
+                else
+                    next_state = APB_DONE;
+            end else
                 next_state = ACCESS_PHASE;
         end
         APB_DONE: begin
             next_state = IDLE;
+        end
+        APB_ERROR: begin
+            // Hold the ROM sequence and dependent resets until board reset.
+            next_state = APB_ERROR;
         end
         default: begin
             next_state = IDLE;

@@ -123,7 +123,7 @@ _KEYPOINT_MARKER_SIZE = 0.01
 
 _MAX_OVERLAY_PERSONS = 16  # conservative headroom for simultaneous detections in one frame.
 # Match the PeopleNet overlay age limit; pose latency has not yet been measured.
-# Older overlays expire after 500 ms, even if the next result has not arrived.
+# SDK 5.0 does not redraw geometry on frames without a new overlay sample.
 _OVERLAY_MAX_AGE = timedelta(milliseconds=500)
 
 
@@ -285,8 +285,8 @@ class FormatInferenceInputOp(hs.Operator):
 
 
 class PostprocessorOp(hs.Operator):
-    """Extracts keypoints, builds skeleton segments, runs NMS. Box/keypoint/segment math ported
-    unchanged from this repo's own HSDK4-era body_pose_estimation.py PostprocessorOp; output
+    """Extracts keypoints, builds skeleton segments, runs NMS. Box/keypoint/segment math adapted
+    from this repo's own HSDK4-era body_pose_estimation.py PostprocessorOp; output
     shape changed to HSDK5's typed ports and consolidated geometry-layer tensors -- see this
     file's header comment for why (HolovizOp's 8-layer cap)."""
 
@@ -377,7 +377,7 @@ class PostprocessorOp(hs.Operator):
             return cp.asarray([], dtype=cp.int64)
 
         x0, y0, x1, y1 = boxes[0, :], boxes[1, :], boxes[2, :], boxes[3, :]
-        area = (x1 - x0 + 1) * (y1 - y0 + 1)
+        area = (x1 - x0) * (y1 - y0)
         indices = cp.argsort(scores)
 
         selected = []
@@ -390,13 +390,13 @@ class PostprocessorOp(hs.Operator):
             y00 = cp.maximum(y0[index], y0[indices[:-1]])
             y11 = cp.minimum(y1[index], y1[indices[:-1]])
 
-            width = cp.maximum(0, x11 - x00 + 1)
-            height = cp.maximum(0, y11 - y00 + 1)
+            width = cp.maximum(0, x11 - x00)
+            height = cp.maximum(0, y11 - y00)
             overlap = width * height
             union = area[index] + area[indices[:-1]] - overlap
             iou = overlap / union
 
-            left = cp.where(iou < self.iou_threshold)
+            left = cp.where(iou <= self.iou_threshold)
             indices = indices[left]
 
         return cp.asarray(selected)

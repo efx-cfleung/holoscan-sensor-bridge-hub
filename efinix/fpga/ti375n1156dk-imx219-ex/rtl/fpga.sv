@@ -92,6 +92,7 @@ wire        sfp0_rx_rst_int;
 
 wire        apb_rom_end_o;
 wire        apb_done_o;
+wire        apb_error_o;
 wire [15:0] HW_APB_PADDR;
 wire        HW_USER_APB_PSEL;
 wire        HW_USER_APB_PENABLE;
@@ -194,6 +195,7 @@ apb_master #(
     .apb_halt_i   (0),
     .apb_rom_end_o(apb_rom_end_o),
     .apb_done_o   (apb_done_o),
+    .apb_error_o  (apb_error_o),
 
     .ram_usr_wren_i(),
     .ram_usr_addr_i(),
@@ -214,7 +216,7 @@ apb_master #(
     .PWDATA (HW_USER_APB_PWDATA),
     .PRDATA (HW_USER_APB_PRDATA),
     .PREADY (HW_USER_APB_PREADY),
-    .PSLVERR(0)
+    .PSLVERR(cmn_inst1_USER_APB_PSLVERR)
 );
 
 
@@ -222,7 +224,7 @@ apb_master #(
 // [0] is the SERDES mux above.
 assign hsb_apb_pready[7:1] = 7'h7F;
 assign hsb_apb_pserr[7:1]  = 7'h00;
-assign hsb_apb_pserr[0]    = 1'b0;
+assign hsb_apb_pserr[0]    = hsb_serdes_sel ? cmn_inst1_USER_APB_PSLVERR : 1'b0;
 assign hsb_apb_prdata[1] = 32'h0;
 assign hsb_apb_prdata[2] = 32'h0;
 assign hsb_apb_prdata[3] = 32'h0;
@@ -252,7 +254,7 @@ assign led[0] = w_hsb_init_done;
 assign led[1] = w_cam_active;
 assign led[2] = w_eth_tx_active;  // SFP eth TX
 assign led[3] = w_eth_rx_active;  // SFP eth RX
-assign led[4] = '0;
+assign led[4] = apb_error_o;       // Sticky startup APB error; cleared by reset.
 assign led[5] = '0;
 
 hololink_wrapper inst_hololink_wrapper (

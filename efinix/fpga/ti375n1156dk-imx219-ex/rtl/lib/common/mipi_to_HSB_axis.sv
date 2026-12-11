@@ -37,10 +37,18 @@ module mipi_to_HSB_axis #(
 
     localparam integer PIXELS_PER_INPUT = 4;
     localparam integer GROUPS_PER_LINE  = H_ACTIVE / PIXELS_PER_INPUT;
-    localparam integer GROUP_COUNT_W    = $clog2(GROUPS_PER_LINE);
-    localparam integer LINE_COUNT_W     = $clog2(V_ACTIVE);
+    localparam integer GROUP_COUNT_W    = (GROUPS_PER_LINE <= 1) ? 1 : $clog2(GROUPS_PER_LINE);
+    localparam integer LINE_COUNT_W     = (V_ACTIVE <= 1) ? 1 : $clog2(V_ACTIVE);
     localparam integer FIFO_PTR_W       = $clog2(FIFO_DEPTH);
     localparam integer FIFO_COUNT_W     = $clog2(FIFO_DEPTH + 1);
+
+    // Every line must end on a complete 64-bit RAW10 beat. The adapter does
+    // not produce partial tkeep masks, and needs at least two FIFO entries.
+    initial begin
+        if (H_ACTIVE <= 0 || H_ACTIVE % PIXELS_PER_INPUT != 0 ||
+            (H_ACTIVE * 10) % 64 != 0 || V_ACTIVE <= 0 || FIFO_DEPTH < 2)
+            $fatal(1, "Unsupported MIPI frame dimensions or FIFO depth");
+    end
 
     // The Efinix CSI receiver presents four unpacked 10-bit pixels in the
     // low 40 bits of pixel_data. Hololink CsiToBayerOp expects MIPI CSI-2
@@ -82,11 +90,15 @@ module mipi_to_HSB_axis #(
     logic                    fifo_overflow;
     logic                    overflow_drop_frame;
 
-    wire fifo_pop = (fifo_count != 0) && i_axis_tready;
+    // Retain the newest beat until its frame-end status is known. An
+    // incomplete frame can then be closed without changing a published beat.
+    wire fifo_valid = (fifo_count > 1) ||
+                      ((fifo_count == 1) && fifo_tlast[fifo_rd_ptr]);
+    wire fifo_pop = fifo_valid && i_axis_tready;
 
     assign o_axis_tdata  = fifo_tdata[fifo_rd_ptr];
     assign o_axis_tkeep  = 8'hFF;
-    assign o_axis_tvalid = (fifo_count != 0);
+    assign o_axis_tvalid = fifo_valid;
     assign o_axis_tuser  = fifo_tuser[fifo_rd_ptr];
     assign o_axis_tlast  = fifo_tlast[fifo_rd_ptr];
 
@@ -183,7 +195,7 @@ module mipi_to_HSB_axis #(
                     // Drop the rest of this frame; the next VSYNC edge resets
                     // the accumulator and line counters before accepting data.
                     fifo_overflow <= 1'b1;
-                    overflow_drop_frame <= !frame_end;
+                    overflow_drop_frame <= 1'b1;
                 end
                 buffer_next = buffer_next >> 64;
                 count_next  = count_next - 8'd64;
