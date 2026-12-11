@@ -41,7 +41,7 @@ Connections:
 
 ## Setup
 
-All exmaples requires local X server connections before
+For graphical examples on an X11 host, allow local X server connections before
 starting the HSB container:
 
 ```sh
